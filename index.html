@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lucas Aim</title>
+  <link rel="icon" type="image/jpg" href="image_e7669c.jpg">
+  <style>
+    :root {
+      --ui-bg: rgba(15, 23, 42, 0.85);
+      --ui-border: rgba(255, 255, 255, 0.2);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.6);
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #111;
+      cursor: crosshair;
+    }
+
+    /* Game Arena & Background */
+    #game-arena {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background-image: url('lucas_aim_bg.jpg');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      overflow: hidden;
+    }
+
+    /* Subtle vignette to help UI & targets pop against background */
+    #game-arena::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, transparent 50%, rgba(0, 0, 0, 0.45) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Top HUD Bar */
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      gap: 28px;
+      padding: 12px 28px;
+      background: var(--ui-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--ui-border);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      color: white;
+      pointer-events: none;
+    }
+
+    .hud-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 90px;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .hud-value {
+      font-size: 24px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    #hud-points {
+      color: var(--success);
+      transition: color 0.2s ease;
+    }
+
+    /* Targets */
+    .target {
+      position: absolute;
+      border-radius: 30%; /* Square with a high amount of corner rounding */
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 0 3px rgba(255, 255, 255, 0.85);
+      z-index: 5;
+      transform: translate(-50%, -50%) scale(1);
+      cursor: crosshair;
+      transition: transform 0.08s ease-out;
+    }
+
+    .target:hover {
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.8), 0 0 0 3px var(--accent);
+    }
+
+    /* Clicked / Fading Out Target State */
+    .target-fading {
+      pointer-events: none;
+      z-index: 4;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5), 0 0 0 3px var(--danger);
+      animation: fadeOutTarget 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes fadeOutTarget {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.08);
+      }
+      25% {
+        opacity: 0.95;
+        transform: translate(-50%, -50%) scale(1.02);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.75);
+      }
+    }
+
+    /* Floating +1000 Score Popup */
+    .score-popup {
+      position: absolute;
+      z-index: 6;
+      color: #4ade80;
+      font-weight: 800;
+      font-size: 18px;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+      animation: floatUp 0.65s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -100%) scale(0.9);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -220%) scale(1.1);
+      }
+    }
+
+    /* Highlighted Mouse Cursor Ring */
+    #cursor-highlight {
+      position: fixed;
+      top: -100px;
+      left: -100px;
+      width: 44px;
+      height: 44px;
+      border: 2.5px solid var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 12px var(--accent-glow), inset 0 0 6px var(--accent-glow);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+      transition: width 0.08s ease, height 0.08s ease, border-color 0.08s ease, background 0.08s ease;
+    }
+
+    /* Center dot inside cursor highlight */
+    #cursor-highlight::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 5px;
+      height: 5px;
+      background: #fff;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 4px #000;
+    }
+
+    #cursor-highlight.clicking {
+      width: 32px;
+      height: 32px;
+      border-color: #facc15;
+      background: rgba(250, 204, 21, 0.28);
+    }
+
+    /* Modal Overlays (Start & Game Over) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .modal-card {
+      background: var(--ui-bg);
+      border: 1px solid var(--ui-border);
+      border-radius: 24px;
+      padding: 36px 44px;
+      max-width: 500px;
+      width: 90%;
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-card h1 {
+      margin: 0 0 12px;
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      color: #fff;
+      text-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+
+    .modal-card p {
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0 0 24px;
+    }
+
+    /* Game Over Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 14px;
+      border-radius: 14px;
+    }
+
+    .stat-box.full-width {
+      grid-column: span 2;
+    }
+
+    .stat-box .label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+
+    .stat-box .val {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* Buttons */
+    .btn {
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #fff;
+      border: none;
+      padding: 14px 36px;
+      font-size: 18px;
+      font-weight: 700;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(2, 132, 199, 0.6);
+      filter: brightness(1.08);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Optional Custom Asset Loader Panel */
+    details.asset-loader {
+      margin-top: 22px;
+      text-align: left;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+
+    details.asset-loader summary {
+      cursor: pointer;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      gap: 10px;
+    }
+
+    .file-row label {
+      color: #cbd5e1;
+      font-size: 12px;
+    }
+
+    .file-row input[type="file"] {
+      font-size: 11px;
+      color: #94a3b8;
+      max-width: 210px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Custom Cursor Highlight -->
+  <div id="cursor-highlight"></div>
+
+  <!-- Main Game Arena -->
+  <div id="game-arena">
+    
+    <!-- Top HUD -->
+    <div id="hud">
+      <div class="hud-stat">
+        <span class="hud-label">Points</span>
+        <span class="hud-value" id="hud-points">1000</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">Decay / Sec</span>
+        <span class="hud-value" id="hud-decay">150</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">Time</span>
+        <span class="hud-value" id="hud-time">0.0s</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">Hits</span>
+        <span class="hud-value" id="hud-hits">0</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">Accuracy</span>
+        <span class="hud-value" id="hud-accuracy">100%</span>
+      </div>
+    </div>
+
+    <!-- Start Screen Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div class="modal-card">
+        <h1>LUCAS AIM</h1>
+        <p>
+          Each target clicked awards <strong>+500 points</strong>. Your points steadily decay over time—and the decay rate gets faster while targets shrink as the session goes on. If your points hit <strong>0</strong>, you lose!
+        </p>
+        <button id="start-btn" class="btn">Start Game</button>
+
+        <!-- Fallback file pickers in case local files have different names -->
+        <details class="asset-loader">
+          <summary>⚙️ Optional: Select Attachment Files Manually</summary>
+          <div class="file-row">
+            <label>1. Target Image:</label>
+            <input type="file" id="upload-target" accept="image/*">
+          </div>
+          <div class="file-row">
+            <label>2. Clicked Image:</label>
+            <input type="file" id="upload-clicked" accept="image/*">
+          </div>
+          <div class="file-row">
+            <label>3. Hit Sound:</label>
+            <input type="file" id="upload-sound" accept="audio/*">
+          </div>
+          <div class="file-row">
+            <label>4. Background:</label>
+            <input type="file" id="upload-bg" accept="image/*">
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- Game Over Screen Overlay -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="modal-card">
+        <h1 style="color: var(--danger);">Game Over!</h1>
+        <p>Your points dropped to zero!</p>
+        
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="label">Time Survived</div>
+            <div class="val" id="final-time">0.0s</div>
+          </div>
+          <div class="stat-box">
+            <div class="label">Targets Clicked</div>
+            <div class="val" id="final-hits">0</div>
+          </div>
+          <div class="stat-box full-width">
+            <div class="label">Clicking Accuracy</div>
+            <div class="val" id="final-accuracy">0%</div>
+          </div>
+        </div>
+
+        <button id="restart-btn" class="btn">Start Over</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // ASSET CONFIGURATION
+    // ==========================================
+    const assets = {
+      targetImg: 'edited-image.jpg',      // 1st attachment
+      clickedImg: 'image_e7669c.jpg',     // 2nd attachment
+      hitSoundUrl: 'hit-sound.mp3',       // 3rd attachment
+      bgImg: 'lucas_aim_bg.jpg'           // 4th attachment
+    };
+
+    // Preload Images
+    const preloadTarget = new Image();
+    preloadTarget.src = assets.targetImg;
+    const preloadClicked = new Image();
+    preloadClicked.src = assets.clickedImg;
+
+    // Audio handling with Web Audio API fallback if local sound file isn't found
+    let hitAudio = new Audio(assets.hitSoundUrl);
+    let audioCtx = null;
+
+    function playHitSound() {
+      // Clone audio node so rapid clicks can overlap cleanly
+      const soundClone = hitAudio.cloneNode();
+      soundClone.volume = 1.0;
+      soundClone.play().catch(() => {
+        // Fallback synthesized pop sound if the audio attachment isn't loaded yet
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(180, audioCtx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.12);
+      });
+    }
+
+    // Manual file upload listeners (in case filenames differ)
+    document.getElementById('upload-target').addEventListener('change', (e) => {
+      if (e.target.files[0]) assets.targetImg = URL.createObjectURL(e.target.files[0]);
+    });
+    document.getElementById('upload-clicked').addEventListener('change', (e) => {
+      if (e.target.files[0]) assets.clickedImg = URL.createObjectURL(e.target.files[0]);
+    });
+    document.getElementById('upload-sound').addEventListener('change', (e) => {
+      if (e.target.files[0]) {
+        assets.hitSoundUrl = URL.createObjectURL(e.target.files[0]);
+        hitAudio = new Audio(assets.hitSoundUrl);
+      }
+    });
+    document.getElementById('upload-bg').addEventListener('change', (e) => {
+      if (e.target.files[0]) {
+        assets.bgImg = URL.createObjectURL(e.target.files[0]);
+        document.getElementById('game-arena').style.backgroundImage = `url('${assets.bgImg}')`;
+      }
+    });
+
+    // ==========================================
+    // CURSOR HIGHLIGHT TRACKER
+    // ==========================================
+    const cursorHighlight = document.getElementById('cursor-highlight');
+
+    window.addEventListener('mousemove', (e) => {
+      cursorHighlight.style.left = `${e.clientX}px`;
+      cursorHighlight.style.top = `${e.clientY}px`;
+    });
+
+    window.addEventListener('mousedown', () => {
+      cursorHighlight.classList.add('clicking');
+    });
+
+    window.addEventListener('mouseup', () => {
+      cursorHighlight.classList.remove('clicking');
+    });
+
+    // ==========================================
+    // GAME STATE & PARAMETERS
+    // ==========================================
+    const arena = document.getElementById('game-arena');
+    const startOverlay = document.getElementById('start-overlay');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+
+    const hudPoints = document.getElementById('hud-points');
+    const hudDecay = document.getElementById('hud-decay');
+    const hudTime = document.getElementById('hud-time');
+    const hudHits = document.getElementById('hud-hits');
+    const hudAccuracy = document.getElementById('hud-accuracy');
+
+    const finalTime = document.getElementById('final-time');
+    const finalHits = document.getElementById('final-hits');
+    const finalAccuracy = document.getElementById('final-accuracy');
+
+    // Difficulty progression settings
+    const INITIAL_POINTS = 1000;
+    const POINTS_PER_HIT = 500;
+    const BASE_DECAY_RATE = 200;      // Points lost per second at t = 0
+    const DECAY_ACCELERATION = 40;    // Extra points/sec decay added every second
+    const START_TARGET_SIZE = 320;    // Initial target width/height in pixels
+    const MIN_TARGET_SIZE = 36;       // Smallest target width/height in pixels
+    const SIZE_SHRINK_PER_SEC = 1.5;  // Pixels shrunk per second
+    const SIZE_SHRINK_PER_HIT = 2;    // Pixels shrunk per target hit
+    const TARGET_COUNT = 3;
+
+    let gameActive = false;
+    let points = INITIAL_POINTS;
+    let startTime = 0;
+    let lastFrameTime = 0;
+    let elapsedSeconds = 0;
+    let targetsClicked = 0;
+    let totalClicks = 0;
+    let currentTargetEl = null;
+    let animationFrameId = null;
+
+    // Calculate current target size based on time and hits
+    function getCurrentTargetSize() {
+      const reduction = (elapsedSeconds * SIZE_SHRINK_PER_SEC) + (targetsClicked * SIZE_SHRINK_PER_HIT);
+      return Math.max(MIN_TARGET_SIZE, START_TARGET_SIZE - reduction);
+    }
+
+    // Calculate current point decay rate per second
+    function getCurrentDecayRate() {
+      // Increases steadily and slightly accelerates as the session continues
+      return BASE_DECAY_RATE + (elapsedSeconds * DECAY_ACCELERATION) + Math.pow(elapsedSeconds, 1.35) * 2.5;
+    }
+
+    // Format accuracy percentage
+    function getAccuracyPercent() {
+      if (totalClicks === 0) return 100;
+      return ((targetsClicked / totalClicks) * 100).toFixed(1);
+    }
+
+    // Spawn a target at a random location inside the safe arena bounds
+    function spawnTarget() {
+      const size = getCurrentTargetSize();
+      const target = document.createElement('div');
+      target.className = 'target';
+      target.style.width = `${size}px`;
+      target.style.height = `${size}px`;
+      target.style.backgroundImage = `url('${assets.targetImg}')`;
+
+      // Safe boundaries so target never spawns off-screen or under the top HUD
+      const hudSafeTop = 105;
+      const padding = size / 2 + 20;
+      const minX = padding;
+      const maxX = Math.max(minX + 10, window.innerWidth - padding);
+      const minY = hudSafeTop + padding;
+      const maxY = Math.max(minY + 10, window.innerHeight - padding);
+
+      const randomX = Math.random() * (maxX - minX) + minX;
+      const randomY = Math.random() * (maxY - minY) + minY;
+
+      target.style.left = `${randomX}px`;
+      target.style.top = `${randomY}px`;
+
+      target.addEventListener('mousedown', (e) => {
+        if (!gameActive) return;
+        e.stopPropagation(); // Prevent arena miss-click listener from firing
+
+        // Register Hit
+        totalClicks++;
+        targetsClicked++;
+        points += POINTS_PER_HIT;
+
+        // Play Hit Sound
+        playHitSound();
+
+        // Show +1000 floating popup
+        spawnScorePopup(randomX, randomY - size / 2);
+
+        // Swap to 2nd attachment image & trigger fade out animation
+        target.style.backgroundImage = `url('${assets.clickedImg}')`;
+        target.classList.add('target-fading');
+        setTimeout(() => {
+          if (target.parentNode) target.remove();
+        }, 750);
+
+        // Immediately spawn next target
+        spawnTarget();
+        updateHUD();
+      });
+
+      arena.appendChild(target);
+      currentTargetEl = target;
+    }
+
+    function spawnScorePopup(x, y) {
+      const popup = document.createElement('div');
+      popup.className = 'score-popup';
+      popup.textContent = '+' + POINTS_PER_HIT;
+      popup.style.left = `${x}px`;
+      popup.style.top = `${y}px`;
+      arena.appendChild(popup);
+      setTimeout(() => {
+        if (popup.parentNode) popup.remove();
+      }, 650);
+    }
+
+    // Track missed clicks on the background arena
+    arena.addEventListener('mousedown', (e) => {
+      if (!gameActive) return;
+      if (e.target === arena) {
+        totalClicks++;
+        updateHUD();
+      }
+    });
+
+    // Update HUD Display
+    function updateHUD() {
+      const displayPoints = Math.max(0, Math.ceil(points));
+      hudPoints.textContent = displayPoints;
+
+      // Color feedback as points get dangerously low
+      if (displayPoints < 400) {
+        hudPoints.style.color = '#ef4444';
+      } else if (displayPoints < 800) {
+        hudPoints.style.color = '#facc15';
+      } else {
+        hudPoints.style.color = '#22c55e';
+      }
+
+      hudDecay.textContent = Math.round(getCurrentDecayRate());
+      hudTime.textContent = `${elapsedSeconds.toFixed(1)}s`;
+      hudHits.textContent = targetsClicked;
+      hudAccuracy.textContent = `${getAccuracyPercent()}%`;
+    }
+
+    // Main Game Loop
+    function gameLoop(timestamp) {
+      if (!gameActive) return;
+
+      const deltaSeconds = (timestamp - lastFrameTime) / 1000;
+      lastFrameTime = timestamp;
+      elapsedSeconds = (timestamp - startTime) / 1000;
+
+      // Degrade points based on current decay rate
+      const currentDecay = getCurrentDecayRate();
+      points -= currentDecay * deltaSeconds;
+
+      if (points <= 0) {
+        points = 0;
+        updateHUD();
+        endGame();
+        return;
+      }
+
+      updateHUD();
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // Start / Restart Game
+    function startGame() {
+      // Clear any leftover targets from previous runs
+      document.querySelectorAll('.target, .score-popup').forEach(el => el.remove());
+
+      points = INITIAL_POINTS;
+      elapsedSeconds = 0;
+      targetsClicked = 0;
+      totalClicks = 0;
+      gameActive = true;
+
+      startOverlay.classList.add('hidden');
+      gameoverOverlay.classList.add('hidden');
+
+      startTime = performance.now();
+      lastFrameTime = startTime;
+
+      for (let i = 1; i <= TARGET_COUNT; i++) spawnTarget();
+      updateHUD();
+      animationFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    // Trigger Game Over
+    function endGame() {
+      gameActive = false;
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+
+      // Remove active unclicked target
+      if (currentTargetEl && currentTargetEl.parentNode) {
+        currentTargetEl.remove();
+      }
+
+      // Populate Final Stats
+      finalTime.textContent = `${elapsedSeconds.toFixed(2)}s`;
+      finalHits.textContent = targetsClicked;
+      finalAccuracy.textContent = `${getAccuracyPercent()}%`;
+
+      gameoverOverlay.classList.remove('hidden');
+    }
+
+    // Button Event Listeners
+    document.getElementById('start-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+
+    document.getElementById('restart-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      startGame();
+    });
+  </script>
+</body>
+</html>
